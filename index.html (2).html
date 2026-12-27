@@ -1,0 +1,1479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Midnight Exam — 11th-Grade English Horror Mini-Game</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #05070c;
+      color: #e2e8f0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .font-exam {
+      font-family: 'Courier Prime', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    #corridor-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      z-index: 1;
+    }
+
+    /* Exam answer sheet styling */
+    .answer-sheet {
+      background: linear-gradient(180deg, #f8f5ec 0%, #efe9d8 100%);
+      color: #141821;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow:
+        0 24px 60px -12px rgba(0, 0, 0, 0.85),
+        inset 0 0 0 1px rgba(20, 24, 33, 0.08);
+      background-image:
+        repeating-linear-gradient(
+          to bottom,
+          transparent 0px,
+          transparent 27px,
+          rgba(15, 23, 42, 0.04) 28px
+        );
+    }
+
+    .hud-glass {
+      background: rgba(9, 13, 22, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    }
+
+    .choice-btn {
+      transition: transform 0.14s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .choice-btn:hover:not(:disabled) {
+      transform: translateX(4px);
+      background-color: #e2ecf8;
+      border-color: #0f766e;
+      box-shadow: 0 6px 16px -6px rgba(15, 118, 110, 0.35);
+    }
+    .choice-btn:active:not(:disabled) {
+      transform: translateX(2px) scale(0.99);
+    }
+    .choice-btn:disabled {
+      cursor: not-allowed;
+      opacity: 0.72;
+    }
+
+    /* Verification stamp animation */
+    @keyframes stampPop {
+      0% {
+        opacity: 0;
+        transform: scale(2.1) rotate(-18deg);
+      }
+      70% {
+        opacity: 1;
+        transform: scale(0.94) rotate(-8deg);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) rotate(-9deg);
+      }
+    }
+    .stamp-anim {
+      animation: stampPop 0.36s cubic-bezier(0.2, 0.9, 0.3, 1.1) forwards;
+    }
+
+    /* Non-violent jumpscare screen shake & strobe */
+    @keyframes horrorShake {
+      0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+      12% { transform: translate3d(-12px, 8px, 0) scale(1.03); }
+      24% { transform: translate3d(13px, -9px, 0) scale(1.04); }
+      36% { transform: translate3d(-10px, -7px, 0) scale(1.02); }
+      48% { transform: translate3d(11px, 7px, 0) scale(1.04); }
+      60% { transform: translate3d(-7px, 5px, 0) scale(1.02); }
+      74% { transform: translate3d(6px, -4px, 0) scale(1.01); }
+    }
+
+    @keyframes strobePulse {
+      0%, 100% { background: rgba(127, 29, 29, 0.35); }
+      25% { background: rgba(180, 83, 9, 0.55); }
+      50% { background: rgba(153, 27, 27, 0.72); }
+      75% { background: rgba(120, 53, 15, 0.45); }
+    }
+
+    @keyframes shadowLoom {
+      0% {
+        opacity: 0.15;
+        transform: scale(0.62) translateY(22px);
+      }
+      45% {
+        opacity: 0.96;
+        transform: scale(1.08) translateY(-4px);
+      }
+      100% {
+        opacity: 0.88;
+        transform: scale(1.02) translateY(0);
+      }
+    }
+
+    .jumpscare-active {
+      animation: horrorShake 0.75s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+    .strobe-layer {
+      animation: strobePulse 0.22s infinite;
+    }
+    .shadow-figure-anim {
+      animation: shadowLoom 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.4);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body>
+  <!-- 2.5D Perspective Corridor Canvas -->
+  <canvas id="corridor-canvas" aria-label="Dark School Corridor Perspective Scene"></canvas>
+
+  <!-- Non-Violent Jumpscare Overlay -->
+  <div
+    id="jumpscare-overlay"
+    class="fixed inset-0 z-40 hidden pointer-events-none items-center justify-center overflow-hidden"
+    aria-hidden="true"
+  >
+    <div id="jumpscare-strobe" class="absolute inset-0 strobe-layer"></div>
+    <div
+      class="absolute inset-0"
+      style="background: radial-gradient(circle at center, transparent 18%, rgba(0, 0, 0, 0.94) 85%);"
+    ></div>
+
+    <!-- Stylized Shadowy Silhouette + Glowing Eyes (Zero Gore/Violence) -->
+    <div id="jumpscare-figure" class="relative z-10 shadow-figure-anim flex flex-col items-center">
+      <svg
+        width="320"
+        height="340"
+        viewBox="0 0 320 340"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        class="max-w-[78vw] max-h-[55vh] drop-shadow-[0_0_28px_rgba(239,68,68,0.45)]"
+      >
+        <!-- Wispy dark cloak / shadow shoulders -->
+        <path
+          d="M42 340C48 235 92 175 160 175C228 175 272 235 278 340H42Z"
+          fill="#07080d"
+          stroke="rgba(248, 113, 113, 0.25)"
+          stroke-width="2"
+        />
+        <!-- Shadow head -->
+        <ellipse
+          cx="160"
+          cy="118"
+          rx="62"
+          ry="74"
+          fill="#05060a"
+          stroke="rgba(251, 191, 36, 0.22)"
+          stroke-width="1.5"
+        />
+        <!-- Subtle jagged shadow wisps -->
+        <path
+          d="M98 84L80 56L114 68L134 40L158 64L186 38L204 68L238 54L220 86"
+          stroke="#1e293b"
+          stroke-width="3"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+        <!-- Glowing eyes -->
+        <ellipse cx="136" cy="116" rx="11" ry="6.5" fill="#fef08a" />
+        <ellipse cx="184" cy="116" rx="11" ry="6.5" fill="#fef08a" />
+        <circle cx="136" cy="116" r="3" fill="#dc2626" />
+        <circle cx="184" cy="116" r="3" fill="#dc2626" />
+        <!-- Hollow vertical rift / mouth -->
+        <path
+          d="M153 144Q160 162 167 144"
+          stroke="#ef4444"
+          stroke-width="2.5"
+          stroke-linecap="round"
+        />
+      </svg>
+      <div class="mt-2 px-4 py-1 rounded-full bg-red-950/90 border border-red-500/50 text-red-200 font-exam text-xs sm:text-sm tracking-widest uppercase">
+        Signal Interrupted • Wrong Answer
+      </div>
+    </div>
+  </div>
+
+  <!-- Top HUD Bar -->
+  <header class="fixed top-0 left-0 right-0 z-20 p-2.5 sm:p-4 pointer-events-none">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <!-- Title & Stage Progress -->
+      <div class="hud-glass rounded-2xl px-3.5 py-2 pointer-events-auto flex items-center gap-3">
+        <div class="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-300 flex items-center justify-center font-exam font-bold text-xs shrink-0">
+          11th
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs sm:text-sm font-extrabold tracking-wide text-slate-100">
+              MIDNIGHT EXAM
+            </span>
+            <span class="text-[10px] sm:text-[11px] font-medium px-2 py-0.5 rounded-full bg-teal-500/15 text-teal-300 border border-teal-400/30">
+              11th Grade English
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block">
+            Move cursor/touch to aim flashlight • Unlock all doors to escape
+          </p>
+        </div>
+      </div>
+
+      <!-- Hearts, Score, Door Progress, Tension & Controls -->
+      <div class="hud-glass rounded-2xl px-3 py-2 pointer-events-auto flex items-center gap-2.5 sm:gap-4 text-xs sm:text-sm">
+        <div class="flex items-center gap-1" title="Stamina / Hearts">
+          <span class="text-slate-400 text-xs hidden md:inline">Stamina:</span>
+          <span id="hud-hearts" class="font-bold text-rose-400 tracking-wider">♥♥♥</span>
+        </div>
+
+        <div class="h-4 w-px bg-slate-700/80"></div>
+
+        <div class="flex items-center gap-1">
+          <span class="text-slate-400 text-xs">Score:</span>
+          <span id="hud-score" class="font-exam font-bold text-amber-300">0</span>
+        </div>
+
+        <div class="h-4 w-px bg-slate-700/80"></div>
+
+        <div class="flex items-center gap-1">
+          <span class="text-slate-400 text-xs hidden sm:inline">Door:</span>
+          <span id="hud-stage" class="font-exam font-bold text-sky-300">1 / 10</span>
+        </div>
+
+        <div class="h-4 w-px bg-slate-700/80 hidden lg:block"></div>
+
+        <div class="hidden lg:flex items-center gap-1.5">
+          <span class="text-slate-400 text-xs">Tension:</span>
+          <div class="w-20 h-2 rounded-full bg-slate-800 overflow-hidden border border-slate-700">
+            <div id="hud-tension-bar" class="h-full bg-amber-400 transition-all duration-300" style="width: 25%;"></div>
+          </div>
+        </div>
+
+        <button
+          id="btn-mute"
+          type="button"
+          class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-600/60 transition cursor-pointer"
+          aria-label="Toggle Sound"
+        >
+          🔊 Sound
+        </button>
+
+        <button
+          id="btn-restart-top"
+          type="button"
+          class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-600/60 transition cursor-pointer"
+          aria-label="Restart Game"
+        >
+          ↻ Reset
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Center / Responsive Overlay Area -->
+  <main class="fixed inset-0 z-20 pointer-events-none flex items-center justify-center pt-16 pb-4 px-3 sm:px-6">
+    <div
+      id="panel-container"
+      class="w-full max-w-2xl pointer-events-auto max-h-[82vh] overflow-y-auto custom-scroll"
+    >
+      <!-- Rendered dynamically by JS -->
+    </div>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. 11TH-GRADE ENGLISH QUESTION POOL (18 Original Questions)
+    // =========================================================================
+    const QUESTION_POOL = [
+      {
+        id: 'cond-1',
+        topic: 'Conditionals',
+        prompt: 'If you _____ the emergency exit door before midnight, the security alarm will not go off.',
+        options: [
+          'will reach',
+          'reach',
+          'reached',
+          'had reached'
+        ],
+        correctIndex: 1,
+        explanationEN: 'First Conditional uses the present simple in the "if-clause" (reach) and "will + base verb" in the main clause for real future possibilities.',
+        explanationTR: 'Type 1 (gerçekleşebilir gelecek koşulu) cümlelerinde "if" yan cümlesinde Geniş Zaman (reach), ana cümlede "will + fiil" kullanılır.'
+      },
+      {
+        id: 'cond-2',
+        topic: 'Conditionals',
+        prompt: 'If I _____ a working flashlight right now, I could see what is standing at the end of the hall.',
+        options: [
+          'have',
+          'had',
+          'would have',
+          'am having'
+        ],
+        correctIndex: 1,
+        explanation: 'Second Conditional expresses an unreal or hypothetical present situation using "if + past simple (had)" and "could/would + bare infinitive".',
+        explanationTR: 'Şimdiki zamanda gerçekleşmesi zor veya varsayımsal durumlar için Type 2 yapısında "if + Simple Past (had)" kullanılır.'
+      },
+      {
+        id: 'cond-3',
+        topic: 'Conditionals',
+        prompt: 'If she _____ the warning note on the desk, she wouldn’t have walked into the locked archive.',
+        options: [
+          'read',
+          'would read',
+          'had read',
+          'has read'
+        ],
+        correctIndex: 2,
+        explanation: 'Third Conditional refers to an unreal past event using "if + past perfect (had read)" and "would not have + past participle".',
+        explanationTR: 'Geçmişteki gerçekleşmemiş bir duruma bağlı sonucu anlatan Type 3 yapısında "if + Past Perfect (had read)" kullanılır.'
+      },
+      {
+        id: 'pass-1',
+        topic: 'Passive Voice',
+        prompt: 'All exam papers _____ by the invigilator before the lights went out.',
+        options: [
+          'had been collected',
+          'have collected',
+          'were collecting',
+          'collect'
+        ],
+        correctIndex: 0,
+        explanation: 'Past Perfect Passive ("had been + past participle") shows an action completed before another past event ("went out").',
+        explanationTR: 'Geçmişteki başka bir olaydan önce tamamlanmış edilgen eylemler için Past Perfect Passive ("had been collected") kullanılır.'
+      },
+      {
+        id: 'pass-2',
+        topic: 'Passive Voice',
+        prompt: 'Strange footsteps _____ in the east wing every night according to the night watchman.',
+        options: [
+          'hear',
+          'are hearing',
+          'are heard',
+          'have hearing'
+        ],
+        correctIndex: 2,
+        explanation: 'Present Simple Passive ("are heard") is used for repeated or habitual actions when the receiver of the action is emphasized.',
+        explanationTR: 'Tekrarlanan genel durumlarda özne eylemden etkileniyorsa Present Simple Passive ("are heard") yapısı seçilir.'
+      },
+      {
+        id: 'pass-3',
+        topic: 'Passive Voice',
+        prompt: 'The old biology lab _____ next month after the safety inspection is finished.',
+        options: [
+          'will renovate',
+          'is going to be renovated',
+          'was renovated',
+          'has been renovating'
+        ],
+        correctIndex: 1,
+        explanation: 'Future passive ("is going to be + past participle") describes a planned future action performed on the subject.',
+        explanationTR: 'Gelecekte planlanan edilgen bir eylem için "is going to be renovated" yapısı kullanılır.'
+      },
+      {
+        id: 'rep-1',
+        topic: 'Reported Speech',
+        prompt: 'Mr. Carter said, "I am locking the library doors now." → Mr. Carter said that he _____ the library doors then.',
+        options: [
+          'is locking',
+          'was locking',
+          'has locked',
+          'will lock'
+        ],
+        correctIndex: 1,
+        explanation: 'In backshifted Reported Speech, Present Continuous ("am locking") shifts to Past Continuous ("was locking"), and "now" becomes "then".',
+        explanationTR: 'Dolaylı anlatımda (Reported Speech) zaman uyumuna göre "am locking" → "was locking" ve "now" → "then" olur.'
+      },
+      {
+        id: 'rep-2',
+        topic: 'Reported Speech',
+        prompt: '"Did you hear a knock on the window?" asked Clara. → Clara asked me if I _____ a knock on the window.',
+        options: [
+          'hear',
+          'am hearing',
+          'had heard',
+          'will hear'
+        ],
+        correctIndex: 2,
+        explanation: 'Yes/No questions in Reported Speech use "if/whether", statement word order, and backshift Past Simple ("did ... hear") to Past Perfect ("had heard").',
+        explanationTR: 'Dolaylı soru cümlelerinde Past Simple ("did hear") bir derece geriye giderek Past Perfect ("had heard") olur.'
+      },
+      {
+        id: 'rep-3',
+        topic: 'Reported Speech',
+        prompt: 'The teacher told the students, "Don’t leave your bags near the stairwell." → The teacher told the students _____ near the stairwell.',
+        options: [
+          'not leave their bags',
+          'not to leave their bags',
+          'don’t leave your bags',
+          'to not leaving their bags'
+        ],
+        correctIndex: 1,
+        explanation: 'Negative imperatives in Reported Speech change into "not to + base verb" with appropriate pronoun shifts.',
+        explanationTR: 'Olumsuz emir ve rica cümleleri dolaylı anlatımda "not to + fiil" yapısına dönüşür.'
+      },
+      {
+        id: 'fut-1',
+        topic: 'Future Forms',
+        prompt: 'Look at those dark storm clouds gathering over the school roof; it _____ heavily soon.',
+        options: [
+          'is going to rain',
+          'rains',
+          'was raining',
+          'has rained'
+        ],
+        correctIndex: 0,
+        explanation: '"Be going to" is used for predictions based on present evidence you can see or sense right now.',
+        explanationTR: 'Şu an görülen somut kanıtlara dayalı gelecek tahminlerinde "be going to" kullanılır.'
+      },
+      {
+        id: 'fut-2',
+        topic: 'Future Forms',
+        prompt: 'By 11:30 p.m., we _____ all ten checkpoints and reached the main gate.',
+        options: [
+          'will complete',
+          'will have completed',
+          'are completing',
+          'have completed'
+        ],
+        correctIndex: 1,
+        explanation: 'Future Perfect ("will have + past participle") expresses an action that will be finished before a specific future time ("By 11:30 p.m.").',
+        explanationTR: 'Gelecekte belirli bir zamana kadar tamamlanmış olacak eylemler için Future Perfect ("will have completed") kullanılır.'
+      },
+      {
+        id: 'fut-3',
+        topic: 'Future Forms',
+        prompt: 'Don’t worry about the dead battery—I _____ you my spare power bank.',
+        options: [
+          'am going to lend',
+          'will lend',
+          'lent',
+          'have lent'
+        ],
+        correctIndex: 1,
+        explanation: '"Will" is naturally used for spontaneous decisions, offers, and promises made at the moment of speaking.',
+        explanationTR: 'Konuşma anında verilen ani kararlar ve yardımlarda "will" yapısı tercih edilir.'
+      },
+      {
+        id: 'mod-1',
+        topic: 'Modals',
+        prompt: 'All the lights in the principal’s office are off and the car is gone; she _____ be at home.',
+        options: [
+          'must',
+          'can’t',
+          'should have',
+          'need to'
+        ],
+        correctIndex: 1,
+        explanation: '"Can’t + base verb" expresses a strong logical deduction that something is almost certainly impossible in the present.',
+        explanationTR: 'Şimdiki zaman için güçlü bir mantıksal imkansızlık çıkarımında "can’t" kullanılır.'
+      },
+      {
+        id: 'mod-2',
+        topic: 'Modals',
+        prompt: 'Nobody answered the intercom, so they _____ already left the building.',
+        options: [
+          'must have',
+          'can’t have',
+          'shouldn’t',
+          'might be'
+        ],
+        correctIndex: 0,
+        explanation: '"Must have + past participle" indicates a strong deduction about a past event based on available clues.',
+        explanationTR: 'Geçmişte gerçekleştiğine dair güçlü kanıt bulunan çıkarımlarda "must have + V3" kullanılır.'
+      },
+      {
+        id: 'mod-3',
+        topic: 'Modals',
+        prompt: 'I’m not sure who taped this riddle to the locker; it _____ been Liam or Noah.',
+        options: [
+          'must have',
+          'might have',
+          'can’t be',
+          'had to'
+        ],
+        correctIndex: 1,
+        explanation: '"Might have + past participle" expresses uncertainty or possibility about something that happened in the past.',
+        explanationTR: 'Geçmişteki bir olayla ilgili kesin olmayan olasılık bildirmek için "might have + V3" kullanılır.'
+      },
+      {
+        id: 'voc-1',
+        topic: 'Vocabulary',
+        prompt: 'The hallway was so _____ that we could barely see our own hands in front of us.',
+        options: [
+          'pitch-dark',
+          'transparent',
+          'crowded',
+          'cheerful'
+        ],
+        correctIndex: 0,
+        explanation: '"Pitch-dark" means extremely dark, with almost no light at all.',
+        explanationTR: '"Pitch-dark" (kapkaranlık / zifiri karanlık), hiç ışık olmayan ortamları tanımlayan güçlü bir sıfattır.'
+      },
+      {
+        id: 'voc-2',
+        topic: 'Vocabulary',
+        prompt: 'A sudden _____ shiver ran down her spine when the old wooden door creaked open.',
+        options: [
+          'eerie',
+          'generous',
+          'routine',
+          'polite'
+        ],
+        correctIndex: 0,
+        explanation: '"Eerie" describes something strange, mysterious, and slightly frightening.',
+        explanationTR: '"Eerie" (ürpertici, tekinsiz), gizemli ve hafif korku uyandıran durumlar için kullanılır.'
+      },
+      {
+        id: 'voc-3',
+        topic: 'Vocabulary',
+        prompt: 'Students must _____ the safety rules during night drills so everyone stays calm.',
+        options: [
+          'comply with',
+          'postpone',
+          'distract',
+          'hesitate'
+        ],
+        correctIndex: 0,
+        explanation: '"Comply with" means to act in accordance with a rule, order, or standard.',
+        explanationTR: '"Comply with" (uymak, riayet etmek), kurallara veya talimatlara uygun davranmak anlamına gelir.'
+      }
+    ];
+
+    // =========================================================================
+    // 2. CENTRALIZED GAME STATE & CONSTANTS
+    // =========================================================================
+    const TOTAL_DOORS = 10;
+    const MAX_HEARTS = 3;
+    const QUESTION_SECONDS = 22;
+
+    const gameState = {
+      phase: 'intro', // 'intro' | 'playing' | 'jumpscare' | 'feedback' | 'gameover' | 'victory'
+      isTransitioning: false,
+      hearts: MAX_HEARTS,
+      maxHearts: MAX_HEARTS,
+      score: 0,
+      streak: 0,
+      stage: 1, // 1 .. TOTAL_DOORS
+      totalDoors: TOTAL_DOORS,
+      tension: 25, // 0 .. 100
+      timerEnabled: true,
+      timeLeft: QUESTION_SECONDS,
+      usedQuestionIds: [],
+      currentQuestion: null,
+      lastResult: null, // { kind: 'correct'|'wrong'|'timeout', selectedIndex, pointsDelta, advanceStage }
+      pointerNorm: { x: 0.5, y: 0.45 }, // Normalized flashlight target (0..1)
+      corridorAdvanceAnim: 0, // Smooth visual walk forward (0..1)
+      muted: false
+    };
+
+    // Active timer references (always cleared together)
+    let questionIntervalId = null;
+    let jumpscareTimeoutId = null;
+    let rafId = null;
+
+    // DOM Elements
+    const dom = {
+      canvas: document.getElementById('corridor-canvas'),
+      hearts: document.getElementById('hud-hearts'),
+      score: document.getElementById('hud-score'),
+      stage: document.getElementById('hud-stage'),
+      tensionBar: document.getElementById('hud-tension-bar'),
+      btnMute: document.getElementById('btn-mute'),
+      btnRestartTop: document.getElementById('btn-restart-top'),
+      panel: document.getElementById('panel-container'),
+      jumpscareOverlay: document.getElementById('jumpscare-overlay'),
+      jumpscareFigure: document.getElementById('jumpscare-figure')
+    };
+
+    // =========================================================================
+    // 3. PROCEDURAL WEB AUDIO API SOUND ENGINE
+    // =========================================================================
+    const soundEngine = {
+      ctx: null,
+      droneOsc: null,
+      droneGain: null,
+      unlocked: false,
+
+      unlock() {
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            this.ctx = new AudioCtx();
+          }
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          if (!this.unlocked && this.ctx) {
+            this.unlocked = true;
+            this.startAmbientDrone();
+          }
+          this.updateDroneVolume();
+        } catch (_err) {
+          // Audio blocked or unsupported; fail silently
+        }
+      },
+
+      startAmbientDrone() {
+        if (!this.ctx || this.droneOsc) return;
+        try {
+          const osc = this.ctx.createOscillator();
+          const filter = this.ctx.createBiquadFilter();
+          const gain = this.ctx.createGain();
+
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(55, this.ctx.currentTime); // Low A1 ominous hum
+
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(140, this.ctx.currentTime);
+
+          gain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+
+          this.droneOsc = osc;
+          this.droneGain = gain;
+          this.updateDroneVolume();
+        } catch (_err) {
+          // Ignore audio error
+        }
+      },
+
+      updateDroneVolume() {
+        if (!this.ctx || !this.droneGain) return;
+        const now = this.ctx.currentTime;
+        if (gameState.muted || gameState.phase === 'intro') {
+          this.droneGain.gain.setTargetAtTime(0.0001, now, 0.12);
+          return;
+        }
+        const tensionFactor = Math.min(1, Math.max(0.1, gameState.tension / 100));
+        const targetGain = 0.014 + tensionFactor * 0.026;
+        this.droneGain.gain.setTargetAtTime(targetGain, now, 0.25);
+        if (this.droneOsc) {
+          this.droneOsc.frequency.setTargetAtTime(52 + tensionFactor * 14, now, 0.3);
+        }
+      },
+
+      playClick() {
+        if (gameState.muted || !this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(240, now + 0.06);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.07);
+        } catch (_err) {}
+      },
+
+      playCorrect() {
+        if (gameState.muted || !this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const notes = [440, 554.37, 659.25];
+          notes.forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            const t = now + idx * 0.075;
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.linearRampToValueAtTime(0.08, t + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.25);
+          });
+        } catch (_err) {}
+      },
+
+      playJumpscare() {
+        if (gameState.muted || !this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+
+          // Dissonant brass/synth sting
+          const freqs = [146.83, 207.65, 293.66, 415.3];
+          freqs.forEach((f) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(f * 1.18, now);
+            osc.frequency.exponentialRampToValueAtTime(f * 0.72, now + 0.68);
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.085, now + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.74);
+          });
+
+          // Filtered noise burst
+          const bufferSize = Math.floor(this.ctx.sampleRate * 0.55);
+          const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+          }
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = noiseBuffer;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(950, now);
+          filter.Q.setValueAtTime(1.8, now);
+
+          const nGain = this.ctx.createGain();
+          nGain.gain.setValueAtTime(0.14, now);
+          nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.52);
+
+          noise.connect(filter);
+          filter.connect(nGain);
+          nGain.connect(this.ctx.destination);
+          noise.start(now);
+        } catch (_err) {}
+      }
+    };
+
+    // =========================================================================
+    // 4. TIMER & TRANSITION LOCK MANAGEMENT
+    // =========================================================================
+    function clearAllTimers() {
+      if (questionIntervalId !== null) {
+        clearInterval(questionIntervalId);
+        questionIntervalId = null;
+      }
+      if (jumpscareTimeoutId !== null) {
+        clearTimeout(jumpscareTimeoutId);
+        jumpscareTimeoutId = null;
+      }
+    }
+
+    function startQuestionTimer() {
+      clearAllTimers();
+      if (!gameState.timerEnabled || gameState.phase !== 'playing') return;
+
+      gameState.timeLeft = QUESTION_SECONDS;
+      updateTimerBarOnly();
+
+      questionIntervalId = setInterval(() => {
+        if (gameState.phase !== 'playing' || gameState.isTransitioning) return;
+        gameState.timeLeft = Math.max(0, Number((gameState.timeLeft - 0.1).toFixed(1)));
+        updateTimerBarOnly();
+
+        if (gameState.timeLeft <= 0) {
+          clearAllTimers();
+          handleAnswer(-1, true);
+        }
+      }, 100);
+    }
+
+    function updateTimerBarOnly() {
+      const bar = document.getElementById('question-timer-bar');
+      const label = document.getElementById('question-timer-text');
+      if (!bar || !label) return;
+      const pct = Math.max(0, Math.min(100, (gameState.timeLeft / QUESTION_SECONDS) * 100));
+      bar.style.width = `${pct}%`;
+      label.textContent = `${Math.ceil(gameState.timeLeft)}s`;
+
+      if (pct > 45) {
+        bar.className = 'h-full bg-teal-600 transition-all duration-100';
+      } else if (pct > 20) {
+        bar.className = 'h-full bg-amber-500 transition-all duration-100';
+      } else {
+        bar.className = 'h-full bg-red-600 transition-all duration-100';
+      }
+    }
+
+    // =========================================================================
+    // 5. QUESTION SELECTION & GAME FLOW
+    // =========================================================================
+    function pickUnusedQuestion() {
+      const unused = QUESTION_POOL.filter((q) => !gameState.usedQuestionIds.includes(q.id));
+      if (unused.length === 0) {
+        // Recycle pool if all questions were used before finishing doors
+        gameState.usedQuestionIds = [];
+        return QUESTION_POOL[Math.floor(Math.random() * QUESTION_POOL.length)];
+      }
+      const chosen = unused[Math.floor(Math.random() * unused.length)];
+      gameState.usedQuestionIds.push(chosen.id);
+      return chosen;
+    }
+
+    function beginStageQuestion() {
+      clearAllTimers();
+      const q = pickUnusedQuestion();
+      gameState.currentQuestion = q;
+      gameState.lastResult = null;
+      gameState.phase = 'playing';
+      gameState.isTransitioning = false;
+      gameState.timeLeft = QUESTION_SECONDS;
+
+      soundEngine.updateDroneVolume();
+      renderPanel();
+      startQuestionTimer();
+    }
+
+    function handleAnswer(selectedIndex, isTimeout = false) {
+      if (gameState.phase !== 'playing' || gameState.isTransitioning) return;
+      gameState.isTransitioning = true;
+      clearAllTimers();
+
+      const q = gameState.currentQuestion;
+      const isCorrect = !isTimeout && selectedIndex === q.correctIndex;
+
+      if (isCorrect) {
+        gameState.streak += 1;
+        const speedBonus = gameState.timerEnabled ? Math.max(0, Math.round(gameState.timeLeft * 4)) : 25;
+        const streakBonus = (gameState.streak - 1) * 20;
+        const pointsDelta = 100 + speedBonus + streakBonus;
+
+        gameState.score += pointsDelta;
+        gameState.tension = Math.max(10, gameState.tension - 14);
+        gameState.lastResult = {
+          kind: 'correct',
+          selectedIndex,
+          pointsDelta,
+          advanceStage: true
+        };
+
+        soundEngine.playCorrect();
+        soundEngine.updateDroneVolume();
+
+        if (gameState.stage >= gameState.totalDoors) {
+          gameState.phase = 'victory';
+          gameState.isTransitioning = false;
+          renderPanel();
+          return;
+        }
+
+        gameState.phase = 'feedback';
+        gameState.corridorAdvanceAnim = 1;
+        gameState.isTransitioning = false;
+        renderPanel();
+      } else {
+        // Wrong answer or timeout -> Stamina loss + non-violent jumpscare + feedback
+        gameState.streak = 0;
+        gameState.hearts = Math.max(0, gameState.hearts - 1);
+        gameState.tension = Math.min(100, gameState.tension + 26);
+        gameState.lastResult = {
+          kind: isTimeout ? 'timeout' : 'wrong',
+          selectedIndex,
+          pointsDelta: 0,
+          advanceStage: false
+        };
+
+        soundEngine.updateDroneVolume();
+        triggerJumpscareSequence();
+      }
+    }
+
+    function triggerJumpscareSequence() {
+      gameState.phase = 'jumpscare';
+      renderPanel();
+
+      dom.jumpscareOverlay.classList.remove('hidden');
+      dom.jumpscareOverlay.classList.add('flex');
+      document.body.classList.add('jumpscare-active');
+
+      // Re-trigger silhouette animation cleanly
+      dom.jumpscareFigure.classList.remove('shadow-figure-anim');
+      void dom.jumpscareFigure.offsetWidth;
+      dom.jumpscareFigure.classList.add('shadow-figure-anim');
+
+      soundEngine.playJumpscare();
+
+      jumpscareTimeoutId = setTimeout(() => {
+        dom.jumpscareOverlay.classList.add('hidden');
+        dom.jumpscareOverlay.classList.remove('flex');
+        document.body.classList.remove('jumpscare-active');
+
+        if (gameState.hearts <= 0) {
+          gameState.phase = 'gameover';
+        } else {
+          gameState.phase = 'feedback';
+        }
+        gameState.isTransitioning = false;
+        renderPanel();
+      }, 950);
+    }
+
+    function proceedAfterFeedback() {
+      if (gameState.phase !== 'feedback' || gameState.isTransitioning) return;
+      gameState.isTransitioning = true;
+
+      if (gameState.lastResult && gameState.lastResult.advanceStage) {
+        gameState.stage = Math.min(gameState.totalDoors, gameState.stage + 1);
+      }
+      beginStageQuestion();
+    }
+
+    function restartGame() {
+      clearAllTimers();
+      dom.jumpscareOverlay.classList.add('hidden');
+      dom.jumpscareOverlay.classList.remove('flex');
+      document.body.classList.remove('jumpscare-active');
+
+      gameState.phase = 'playing';
+      gameState.isTransitioning = false;
+      gameState.hearts = MAX_HEARTS;
+      gameState.maxHearts = MAX_HEARTS;
+      gameState.score = 0;
+      gameState.streak = 0;
+      gameState.stage = 1;
+      gameState.totalDoors = TOTAL_DOORS;
+      gameState.tension = 25;
+      gameState.timeLeft = QUESTION_SECONDS;
+      gameState.usedQuestionIds = [];
+      gameState.currentQuestion = null;
+      gameState.lastResult = null;
+      gameState.corridorAdvanceAnim = 0;
+
+      soundEngine.unlock();
+      soundEngine.updateDroneVolume();
+      beginStageQuestion();
+    }
+
+    // =========================================================================
+    // 6. HUD & EXAM ANSWER SHEET UI RENDERER
+    // =========================================================================
+    function updateHud() {
+      const full = '♥'.repeat(Math.max(0, gameState.hearts));
+      const empty = '♡'.repeat(Math.max(0, gameState.maxHearts - gameState.hearts));
+      dom.hearts.textContent = (full + empty) || '0';
+      dom.score.textContent = String(gameState.score);
+      dom.stage.textContent = `${gameState.stage} / ${gameState.totalDoors}`;
+      dom.tensionBar.style.width = `${Math.max(5, Math.min(100, gameState.tension))}%`;
+
+      if (gameState.tension >= 70) {
+        dom.tensionBar.className = 'h-full bg-red-500 transition-all duration-300';
+      } else if (gameState.tension >= 42) {
+        dom.tensionBar.className = 'h-full bg-amber-400 transition-all duration-300';
+      } else {
+        dom.tensionBar.className = 'h-full bg-teal-400 transition-all duration-300';
+      }
+
+      dom.btnMute.textContent = gameState.muted ? '🔇 Muted' : '🔊 Sound';
+    }
+
+    function escapeHtml(text) {
+      return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderPanel() {
+      updateHud();
+
+      if (gameState.phase === 'intro') {
+        dom.panel.innerHTML = `
+          <div class="answer-sheet rounded-3xl p-5 sm:p-7 space-y-5">
+            <div class="flex items-center justify-between gap-2 flex-wrap border-b border-slate-300/80 pb-3">
+              <span class="font-exam text-xs font-bold uppercase tracking-widest text-teal-800">
+                FORM 11-EN • NIGHT CORRIDOR PROTOCOL
+              </span>
+              <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-900 text-amber-300">
+                ${TOTAL_DOORS} Locked Doors
+              </span>
+            </div>
+
+            <div class="space-y-2">
+              <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                Midnight Exam
+              </h1>
+              <p class="text-sm text-slate-700 leading-relaxed">
+                You are trapped inside a dark school corridor after curfew. Each locked door presents an
+                <strong>11th-grade English Answer Sheet</strong> covering <em>Conditionals, Passive Voice, Reported Speech, Future Forms, Modals</em>, and <em>Vocabulary</em>.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-700">
+              <div class="p-3 rounded-2xl bg-white/75 border border-slate-300/70">
+                <div class="font-bold text-teal-800">✓ Correct Answer</div>
+                <p class="mt-0.5">Stamps <strong>VERIFIED</strong>, earns points &amp; streak bonuses, lowers tension, and unlocks the next door.</p>
+              </div>
+              <div class="p-3 rounded-2xl bg-white/75 border border-slate-300/70">
+                <div class="font-bold text-red-800">! Wrong Answer or Timeout</div>
+                <p class="mt-0.5">Costs 1 stamina heart, triggers a shadow &amp; sound jumpscare, then shows English + Turkish explanations.</p>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-900/5 border border-slate-300/70">
+              <div>
+                <div class="text-xs sm:text-sm font-bold text-slate-900">Countdown Timer (${QUESTION_SECONDS}s per sheet)</div>
+                <div class="text-[11px] text-slate-600">Disable if you want untimed classroom/presentation practice</div>
+              </div>
+              <button
+                id="btn-toggle-timer"
+                type="button"
+                class="px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                  gameState.timerEnabled
+                    ? 'bg-teal-700 text-white border-teal-800'
+                    : 'bg-white text-slate-700 border-slate-300'
+                }"
+              >
+                ${gameState.timerEnabled ? 'Timer: ON' : 'Timer: OFF'}
+              </button>
+            </div>
+
+            <button
+              id="btn-start-game"
+              type="button"
+              class="w-full py-3.5 px-5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-extrabold text-sm sm:text-base tracking-wide shadow-lg transition cursor-pointer"
+            >
+              ENTER THE CORRIDOR →
+            </button>
+          </div>
+        `;
+
+        document.getElementById('btn-toggle-timer').addEventListener('click', () => {
+          soundEngine.unlock();
+          soundEngine.playClick();
+          gameState.timerEnabled = !gameState.timerEnabled;
+          renderPanel();
+        });
+
+        document.getElementById('btn-start-game').addEventListener('click', () => {
+          soundEngine.unlock();
+          soundEngine.playClick();
+          restartGame();
+        });
+        return;
+      }
+
+      if (gameState.phase === 'playing') {
+        const q = gameState.currentQuestion;
+        const letters = ['A', 'B', 'C', 'D'];
+
+        dom.panel.innerHTML = `
+          <div class="answer-sheet rounded-3xl p-4 sm:p-6 space-y-4">
+            <!-- Exam Header -->
+            <div class="flex items-center justify-between gap-2 flex-wrap border-b border-slate-300/80 pb-3">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-exam text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-900 text-amber-300">
+                  SHEET #${String(gameState.stage).padStart(2, '0')}
+                </span>
+                <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-teal-800/10 text-teal-900 border border-teal-800/20">
+                  ${escapeHtml(q.topic)}
+                </span>
+              </div>
+
+              ${gameState.timerEnabled ? `
+                <div class="flex items-center gap-2">
+                  <div class="w-24 sm:w-28 h-2.5 rounded-full bg-slate-300/80 overflow-hidden">
+                    <div id="question-timer-bar" class="h-full bg-teal-600 transition-all duration-100" style="width: 100%;"></div>
+                  </div>
+                  <span id="question-timer-text" class="font-exam text-xs font-bold text-slate-800 w-7 text-right">
+                    ${QUESTION_SECONDS}s
+                  </span>
+                </div>
+              ` : `
+                <span class="font-exam text-[11px] font-semibold text-slate-500">UNTIMED MODE</span>
+              `}
+            </div>
+
+            <!-- Question Prompt -->
+            <p class="font-exam text-sm sm:text-base font-bold text-slate-900 leading-relaxed">
+              ${escapeHtml(q.prompt)}
+            </p>
+
+            <!-- A / B / C / D Choices -->
+            <div class="space-y-2.5">
+              ${q.options.map((opt, idx) => `
+                <button
+                  type="button"
+                  data-choice="${idx}"
+                  class="choice-btn w-full text-left p-3 sm:p-3.5 rounded-2xl bg-white/85 border border-slate-300/90 flex items-center gap-3 cursor-pointer"
+                  ${gameState.isTransitioning ? 'disabled' : ''}
+                >
+                  <span class="w-7 h-7 rounded-xl bg-slate-900 text-amber-300 font-exam font-bold text-xs flex items-center justify-center shrink-0">
+                    ${letters[idx]}
+                  </span>
+                  <span class="text-xs sm:text-sm font-semibold text-slate-800 leading-snug">
+                    ${escapeHtml(opt)}
+                  </span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+
+        dom.panel.querySelectorAll('[data-choice]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (gameState.isTransitioning || gameState.phase !== 'playing') return;
+            soundEngine.unlock();
+            soundEngine.playClick();
+            const idx = Number(btn.getAttribute('data-choice'));
+            handleAnswer(idx, false);
+          });
+        });
+        return;
+      }
+
+      if (gameState.phase === 'jumpscare') {
+        dom.panel.innerHTML = `
+          <div class="hud-glass rounded-3xl p-6 text-center space-y-2">
+            <div class="font-exam text-xs uppercase tracking-widest text-red-400">Warning</div>
+            <div class="text-base font-bold text-slate-100">Something moved in the dark...</div>
+          </div>
+        `;
+        return;
+      }
+
+      if (gameState.phase === 'feedback') {
+        const q = gameState.currentQuestion;
+        const res = gameState.lastResult;
+        const letters = ['A', 'B', 'C', 'D'];
+        const isCorrect = res && res.kind === 'correct';
+        const correctLetter = letters[q.correctIndex];
+        const correctText = q.options[q.correctIndex];
+
+        dom.panel.innerHTML = `
+          <div class="answer-sheet rounded-3xl p-5 sm:p-6 space-y-4 relative overflow-hidden">
+            <!-- Stamp Badge -->
+            <div class="flex items-center justify-between gap-2 flex-wrap border-b border-slate-300/80 pb-3">
+              <span class="font-exam text-xs font-bold text-slate-600">
+                ${escapeHtml(q.topic)} • Review Sheet
+              </span>
+              <span class="stamp-anim inline-block font-exam text-xs sm:text-sm font-bold px-3 py-1 rounded-lg border-2 ${
+                isCorrect
+                  ? 'border-emerald-700 text-emerald-800 bg-emerald-100/80'
+                  : 'border-red-700 text-red-800 bg-red-100/80'
+              }">
+                ${isCorrect ? '✓ VERIFIED / CORRECT' : (res.kind === 'timeout' ? '✕ TIME EXPIRED' : '✕ INCORRECT')}
+              </span>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-white/80 border border-slate-300/80 space-y-1">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Correct Answer
+              </div>
+              <div class="font-exam text-sm font-bold text-slate-900">
+                ${correctLetter}) ${escapeHtml(correctText)}
+              </div>
+              ${isCorrect ? `
+                <div class="text-xs font-semibold text-emerald-700 pt-0.5">
+                  +${res.pointsDelta} pts • Door ${gameState.stage} unlocked!
+                </div>
+              ` : `
+                <div class="text-xs font-semibold text-red-700 pt-0.5">
+                  -1 Stamina Heart • Stay on Door ${gameState.stage} and try the next sheet.
+                </div>
+              `}
+            </div>
+
+            <!-- Concise English + Turkish Explanation -->
+            <div class="p-3.5 rounded-2xl bg-slate-900/5 border border-slate-300/75 space-y-2 text-xs sm:text-sm">
+              <div>
+                <span class="font-bold text-slate-900">Explanation (EN): </span>
+                <span class="text-slate-700">${escapeHtml(q.explanationEN)}</span>
+              </div>
+              <div class="pt-1.5 border-t border-slate-300/60">
+                <span class="font-bold text-teal-900">Açıklama (TR): </span>
+                <span class="text-slate-700">${escapeHtml(q.explanationTR)}</span>
+              </div>
+            </div>
+
+            <button
+              id="btn-next-sheet"
+              type="button"
+              class="w-full py-3 px-5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-bold text-sm transition cursor-pointer"
+            >
+              ${isCorrect ? `Proceed to Door ${gameState.stage + 1} →` : 'Continue Exam →'}
+            </button>
+          </div>
+        `;
+
+        document.getElementById('btn-next-sheet').addEventListener('click', () => {
+          if (gameState.isTransitioning || gameState.phase !== 'feedback') return;
+          soundEngine.unlock();
+          soundEngine.playClick();
+          proceedAfterFeedback();
+        });
+        return;
+      }
+
+      if (gameState.phase === 'gameover' || gameState.phase === 'victory') {
+        const isVictory = gameState.phase === 'victory';
+        dom.panel.innerHTML = `
+          <div class="answer-sheet rounded-3xl p-6 sm:p-7 space-y-5 text-center">
+            <div class="inline-block font-exam text-xs font-bold uppercase tracking-widest px-3 py-1 rounded-full ${
+              isVictory
+                ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+                : 'bg-red-100 text-red-900 border border-red-300'
+            }">
+              ${isVictory ? 'CORRIDOR ESCAPED' : 'STAMINA DEPLETED'}
+            </div>
+
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">
+              ${isVictory ? 'You Passed Midnight Exam!' : 'Caught in the Dark Corridor'}
+            </h2>
+
+            <p class="text-xs sm:text-sm text-slate-700 max-w-md mx-auto leading-relaxed">
+              ${isVictory
+                ? 'Every door was unlocked with accurate 11th-grade English grammar and vocabulary.'
+                : 'Your stamina ran out before reaching the final exit. Review the rules and try another run!'}
+            </p>
+
+            <div class="grid grid-cols-3 gap-2.5 max-w-md mx-auto text-xs">
+              <div class="p-3 rounded-2xl bg-white/80 border border-slate-300/80">
+                <div class="text-slate-500">Final Score</div>
+                <div class="font-exam text-base sm:text-lg font-bold text-slate-900 mt-0.5">${gameState.score}</div>
+              </div>
+              <div class="p-3 rounded-2xl bg-white/80 border border-slate-300/80">
+                <div class="text-slate-500">Door Reached</div>
+                <div class="font-exam text-base sm:text-lg font-bold text-slate-900 mt-0.5">${gameState.stage}/${gameState.totalDoors}</div>
+              </div>
+              <div class="p-3 rounded-2xl bg-white/80 border border-slate-300/80">
+                <div class="text-slate-500">Hearts Left</div>
+                <div class="font-exam text-base sm:text-lg font-bold text-slate-900 mt-0.5">${gameState.hearts}/${gameState.maxHearts}</div>
+              </div>
+            </div>
+
+            <button
+              id="btn-play-again"
+              type="button"
+              class="w-full max-w-md mx-auto py-3.5 px-5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-extrabold text-sm sm:text-base transition cursor-pointer"
+            >
+              ↻ Restart Midnight Exam
+            </button>
+          </div>
+        `;
+
+        document.getElementById('btn-play-again').addEventListener('click', () => {
+          soundEngine.unlock();
+          soundEngine.playClick();
+          restartGame();
+        });
+      }
+    }
+
+    // =========================================================================
+    // 7. 2.5D PERSPECTIVE CORRIDOR & DYNAMIC FLASHLIGHT RENDERER
+    // =========================================================================
+    const ctx = dom.canvas.getContext('2d');
+    const dustParticles = Array.from({ length: 42 }, (_, i) => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 1 + (i % 3) * 0.7,
+      speedY: 0.015 + (i % 5) * 0.004,
+      driftX: ((i % 7) - 3) * 0.002
+    }));
+
+    function resizeCanvas() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dom.canvas.width = Math.floor(w * dpr);
+      dom.canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function drawCorridor(nowSec) {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      // Smoothly decay corridor walk impulse
+      if (gameState.corridorAdvanceAnim > 0) {
+        gameState.corridorAdvanceAnim = Math.max(0, gameState.corridorAdvanceAnim - 0.025);
+      }
+
+      const walkBob = gameState.corridorAdvanceAnim > 0
+        ? Math.sin(gameState.corridorAdvanceAnim * Math.PI * 3) * 7 * gameState.corridorAdvanceAnim
+        : Math.sin(nowSec * 1.4) * 1.5;
+
+      const vpX = w * (0.5 + (gameState.pointerNorm.x - 0.5) * 0.08);
+      const vpY = h * 0.44 + walkBob;
+
+      // Far end wall & exit door rectangle
+      const farW = w * 0.22;
+      const farH = h * 0.28;
+      const farLeft = vpX - farW * 0.5;
+      const farTop = vpY - farH * 0.5;
+
+      // Base dark corridor walls
+      const wallGrad = ctx.createLinearGradient(0, 0, 0, h);
+      wallGrad.addColorStop(0, '#070b14');
+      wallGrad.addColorStop(0.5, '#0c1322');
+      wallGrad.addColorStop(1, '#06080f');
+      ctx.fillStyle = wallGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Perspective ceiling & floor lines
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+      ctx.lineWidth = 1.25;
+
+      // Left & right wall-floor / wall-ceiling perspective seams
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(farLeft, farTop);
+      ctx.moveTo(w, 0);
+      ctx.lineTo(farLeft + farW, farTop);
+      ctx.moveTo(0, h);
+      ctx.lineTo(farLeft, farTop + farH);
+      ctx.moveTo(w, h);
+      ctx.lineTo(farLeft + farW, farTop + farH);
+      ctx.stroke();
+
+      // Perspective floor planks & wall panels
+      for (let i = 1; i <= 4; i++) {
+        const t = i / 5;
+        const yFloor = farTop + farH + (h - (farTop + farH)) * Math.pow(t, 1.35);
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.11)';
+        ctx.beginPath();
+        ctx.moveTo(0, yFloor);
+        ctx.lineTo(w, yFloor);
+        ctx.stroke();
+      }
+
+      // Far end locked classroom/corridor door
+      const doorW = farW * 0.44;
+      const doorH = farH * 0.86;
+      const doorX = vpX - doorW * 0.5;
+      const doorY = farTop + farH - doorH;
+
+      ctx.fillStyle = '#111827';
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(doorX, doorY, doorW, doorH);
+      ctx.strokeRect(doorX, doorY, doorW, doorH);
+
+      // Door stage indicator light
+      ctx.fillStyle = gameState.phase === 'victory' ? '#34d399' : '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(doorX + doorW * 0.82, doorY + doorH * 0.5, Math.max(2.5, doorW * 0.06), 0, Math.PI * 2);
+      ctx.fill();
+
+      // Floating dust motes
+      for (const p of dustParticles) {
+        p.y -= p.speedY * 0.016;
+        p.x += p.driftX * 0.016;
+        if (p.y < 0) p.y = 1;
+        if (p.x < 0) p.x = 1;
+        if (p.x > 1) p.x = 0;
+
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.22)';
+        ctx.beginPath();
+        ctx.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Flashlight beam (widens & brightens slightly as player progresses and lowers tension)
+      const lightX = gameState.pointerNorm.x * w;
+      const lightY = gameState.pointerNorm.y * h;
+      const progressBoost = (gameState.stage - 1) * 14;
+      const tensionPenalty = (gameState.tension / 100) * 45;
+      const beamRadius = Math.max(130, Math.min(w, h) * 0.34 + progressBoost - tensionPenalty);
+
+      const beamGrad = ctx.createRadialGradient(lightX, lightY, 16, lightX, lightY, beamRadius);
+      beamGrad.addColorStop(0, 'rgba(254, 243, 199, 0.24)');
+      beamGrad.addColorStop(0.45, 'rgba(251, 191, 36, 0.08)');
+      beamGrad.addColorStop(1, 'rgba(2, 6, 15, 0)');
+
+      ctx.fillStyle = beamGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Vignette darkness framing the corridor
+      const vigGrad = ctx.createRadialGradient(
+        w * 0.5,
+        h * 0.5,
+        Math.min(w, h) * 0.18,
+        w * 0.5,
+        h * 0.5,
+        Math.max(w, h) * 0.72
+      );
+      vigGrad.addColorStop(0, 'rgba(5, 7, 12, 0.15)');
+      vigGrad.addColorStop(1, 'rgba(3, 4, 8, 0.86)');
+      ctx.fillStyle = vigGrad;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    function loop(nowMs) {
+      drawCorridor(nowMs / 1000);
+      rafId = requestAnimationFrame(loop);
+    }
+
+    // =========================================================================
+    // 8. EVENT LISTENERS & INITIALIZATION
+    // =========================================================================
+    function updatePointerFromClient(clientX, clientY) {
+      const w = Math.max(1, window.innerWidth);
+      const h = Math.max(1, window.innerHeight);
+      gameState.pointerNorm.x = Math.max(0, Math.min(1, clientX / w));
+      gameState.pointerNorm.y = Math.max(0, Math.min(1, clientY / h));
+    }
+
+    window.addEventListener('mousemove', (e) => {
+      updatePointerFromClient(e.clientX, e.clientY);
+    });
+
+    window.addEventListener('touchmove', (e) => {
+      if (e.touches && e.touches.length > 0) {
+        updatePointerFromClient(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: true });
+
+    window.addEventListener('resize', resizeCanvas);
+
+    dom.btnMute.addEventListener('click', () => {
+      soundEngine.unlock();
+      gameState.muted = !gameState.muted;
+      soundEngine.updateDroneVolume();
+      updateHud();
+    });
+
+    dom.btnRestartTop.addEventListener('click', () => {
+      soundEngine.unlock();
+      soundEngine.playClick();
+      restartGame();
+    });
+
+    // Boot
+    resizeCanvas();
+    renderPanel();
+    rafId = requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
